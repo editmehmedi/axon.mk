@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ASSEMBLY_FEE_DEFAULT, BUILDER_STEPS } from "@/lib/constants";
 import {
@@ -154,6 +155,48 @@ function usePcPartsLayout() {
     return () => mq.removeEventListener("change", apply);
   }, []);
   return isPc;
+}
+
+function PricingPanel({
+  mobileOpen,
+  onClose,
+  closeLabel,
+  children,
+}: {
+  mobileOpen: boolean;
+  onClose: () => void;
+  closeLabel: string;
+  children: ReactNode;
+}) {
+  const panel = (
+    <div
+      id="builder-pricing"
+      role={mobileOpen ? "dialog" : undefined}
+      aria-labelledby="builder-pricing-title"
+      className={mobileOpen
+        ? "fixed inset-x-0 bottom-0 z-[90] max-h-[85dvh] overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        : "hidden lg:block"}
+    >
+      {children}
+    </div>
+  );
+
+  if (!mobileOpen) return panel;
+
+  // The page's isolated stacking context sits below the sticky site header.
+  return createPortal(
+    <>
+      <button
+        type="button"
+        aria-label={closeLabel}
+        tabIndex={-1}
+        className="fixed inset-0 z-[85] bg-black/60"
+        onClick={onClose}
+      />
+      {panel}
+    </>,
+    document.body,
+  );
 }
 
 function visiblePageNumbers(current: number, total: number, max = PAGE_BUTTONS): number[] {
@@ -700,7 +743,7 @@ export default function ConfiguratorPage() {
   }, [draftReady, resumeCheckout, requiredReady, blocked]);
 
   useEffect(() => {
-    if (!pricingOpen) return;
+    if (!pricingOpen || isPcLayout) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onKey(e: KeyboardEvent) {
@@ -711,7 +754,7 @@ export default function ConfiguratorPage() {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
     };
-  }, [pricingOpen]);
+  }, [pricingOpen, isPcLayout]);
 
   useEffect(() => {
     return () => {
@@ -1182,22 +1225,19 @@ export default function ConfiguratorPage() {
 
       <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)_190px]">
         <aside className="order-3 space-y-4 lg:order-1 lg:sticky lg:top-20 lg:self-start">
-          <div
-            id="builder-pricing"
-            className={
-              pricingOpen
-                ? "fixed inset-x-0 bottom-0 z-[90] max-h-[85vh] overflow-y-auto p-4 lg:static lg:z-auto lg:max-h-none lg:overflow-visible lg:p-0"
-                : "hidden lg:block"
-            }
+          <PricingPanel
+            mobileOpen={pricingOpen && !isPcLayout}
+            onClose={() => setPricingOpen(false)}
+            closeLabel={t("prebuilts.close")}
           >
           <div className="glass-strong rounded-2xl p-5">
             <div className="flex items-start justify-between gap-3">
-              <h3 className="section-title text-xl">{t("builder.pricing")}</h3>
+              <h3 id="builder-pricing-title" className="section-title text-xl">{t("builder.pricing")}</h3>
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setPricingOpen(false)}
-                  className="rounded-lg px-2.5 py-1.5 text-sm text-[var(--text-muted)] lg:hidden"
+                  className="flex size-11 items-center justify-center rounded-lg text-base text-[var(--text-muted)] lg:hidden"
                   aria-label={t("prebuilts.close")}
                 >
                   ✕
@@ -1399,7 +1439,7 @@ export default function ConfiguratorPage() {
               {t("builder.order")}
             </button>
           </div>
-          </div>
+          </PricingPanel>
 
           <div className="glass rounded-2xl p-5">
             <h3 className="section-title text-lg">{t("builder.compatibility")}</h3>
@@ -1765,15 +1805,6 @@ export default function ConfiguratorPage() {
           />
         </div>
       </div>
-
-      {pricingOpen && (
-        <button
-          type="button"
-          aria-label={t("prebuilts.close")}
-          className="fixed inset-0 z-[85] bg-black/60 lg:hidden"
-          onClick={() => setPricingOpen(false)}
-        />
-      )}
 
       {!pricingOpen && !checkoutOpen && (
         <nav
