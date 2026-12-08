@@ -349,7 +349,11 @@ export function AiBuildView({ minimums }: { minimums: Record<AiUseCase, number> 
                             <p className="text-xs font-medium text-[var(--mint)]">
                               {t("builder.warrantyMonths", { months: line.warrantyMonths })}
                             </p>
-                          ) : null}
+                          ) : (
+                            <p className="text-xs text-[var(--text-muted)]">
+                              {t("builder.warranty")} · {t("builder.warrantyUnknown")}
+                            </p>
+                          )}
                         </div>
                         <p className="shrink-0 text-sm">{formatPrice(line.priceMkd * line.qty)}</p>
                       </li>

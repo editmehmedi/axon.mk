@@ -1657,7 +1657,11 @@ export default function ConfiguratorPage() {
                     <p className="mt-0.5 text-[10px] font-medium text-[var(--mint)]">
                       {t("builder.warrantyMonths", { months: warrantyMonthsOf(part) ?? 0 })}
                     </p>
-                  ) : null}
+                  ) : (
+                    <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                      {t("builder.warranty")} · {t("builder.warrantyUnknown")}
+                    </p>
+                  )}
                   {showQty && (
                     <div className="mt-1.5">
                       <QuantityStepper
