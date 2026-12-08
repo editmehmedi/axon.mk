@@ -218,7 +218,7 @@ function draftFromPrebuilt(p: Prebuilt, parts: AdminPart[]): PrebuiltDraft {
     slots[category] = matched.id;
     if (matched.ramQty) ramQty = matched.ramQty;
   }
-  return {
+  const draft: PrebuiltDraft = {
     name: p.name || "",
     description: p.description || "",
     cpuLabel: p.cpuLabel || "",
@@ -240,6 +240,10 @@ function draftFromPrebuilt(p: Prebuilt, parts: AdminPart[]): PrebuiltDraft {
     imageManual: Boolean(p.imageUrl),
     autoDescription: "",
   };
+  if (draft.description === describeReadyPc(draft).slice(0, 500)) {
+    draft.autoDescription = draft.description;
+  }
+  return draft;
 }
 
 function selectionFromSlots(slots: SlotMap, parts: AdminPart[]): CompatSelection {
@@ -1167,8 +1171,13 @@ export function AdminInventory({ parts, prebuilts, onRefresh, onMessage }: Props
       const stocks = Number(data.stocks) || 0;
       const added = Number(data.added) || 0;
       const removed = Number(data.removed) || 0;
-      if (prices + stocks + added + removed === 0) onMessage(t("admin.refreshNone"));
-      else onMessage(t("admin.refreshDone", { prices, stocks, added, removed }));
+      const skipped = Array.isArray(data.skippedCategories) ? data.skippedCategories : [];
+      const counts = t("admin.refreshDone", { prices, stocks, added, removed });
+      if (skipped.length) {
+        onMessage(`${counts} ${t("admin.refreshSkipped", { categories: skipped.join(", ") })}`);
+      } else {
+        onMessage(prices + stocks + added + removed === 0 ? t("admin.refreshNone") : counts);
+      }
       await onRefresh();
     } finally {
       setRefreshing(false);

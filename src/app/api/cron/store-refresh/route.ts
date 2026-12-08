@@ -35,6 +35,9 @@ export async function GET(req: Request) {
       const msg = store.reason instanceof Error ? store.reason.message : "Error";
       return NextResponse.json({ error: msg }, { status: 500 });
     }
+    if (store.value.skippedCategories.length) {
+      console.error("Supplier refresh skipped categories", store.value.errors);
+    }
     return NextResponse.json({
       ...store.value,
       classified:

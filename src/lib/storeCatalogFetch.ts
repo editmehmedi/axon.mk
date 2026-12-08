@@ -98,9 +98,10 @@ async function fetchAnhochCategory(slug: string): Promise<StoreListing[]> {
         }[];
       };
     };
-    last = data.products?.last_page ?? 1;
+    if (!data.products?.data?.length) throw new Error(`Anhoch ${slug} returned an empty page (${page})`);
+    last = data.products.last_page ?? 1;
     if (last > 25) throw new Error(`Anhoch ${slug} listing looks unfiltered`);
-    for (const product of data.products?.data ?? []) {
+    for (const product of data.products.data) {
       const amount = Number(product.selling_price?.inCurrentCurrency?.amount ?? product.selling_price?.amount);
       const priceMkd = Math.round(amount);
       const name = product.name?.trim() ?? "";
@@ -138,7 +139,7 @@ async function fetchGjirafaCategory(path: string): Promise<StoreListing[]> {
     if (Number.isFinite(declared) && declared > 0) totalPages = declared;
     if (totalPages > 40) throw new Error(`Gjirafa ${path} listing looks unfiltered`);
     const blocks = html.split('class="item-box"').slice(1);
-    if (!blocks.length) break;
+    if (!blocks.length) throw new Error(`Gjirafa ${path} returned an empty page (${page})`);
     for (const block of blocks) {
       const titleRaw =
         block.match(/product-title-lines[^"]*"[^>]*>([^<]+)</)?.[1] ??
@@ -154,7 +155,8 @@ async function fetchGjirafaCategory(path: string): Promise<StoreListing[]> {
         priceMkd,
         imageUrl: image,
         source: "gjirafa50",
-        inStock: sold ? "no" : "yes",
+        // The storefront exposes availability without an exact quantity.
+        inStock: sold ? "0" : "1",
       });
     }
     page += 1;
@@ -218,18 +220,19 @@ async function fetchNeptunCategory(categoryId: number): Promise<StoreListing[]> 
     total = data.Batch?.Config?.TotalItems ?? 0;
     if (total > 800) throw new Error(`Neptun category ${categoryId} listing looks unfiltered`);
     const items = data.Batch?.Items ?? [];
-    if (!items.length) break;
+    if (!items.length) throw new Error(`Neptun category ${categoryId} returned an empty page (${page})`);
     for (const item of items) {
       const name = item.Title?.replace(/\s+/g, " ").trim() ?? "";
       const priceMkd = Math.round(Number(item.ActualPrice));
       if (!name || !Number.isFinite(priceMkd) || priceMkd <= 0) continue;
-      const available = item.AvailableWebshop !== false && Number(item.Quantity) > 0;
+      const quantity = Number(item.Quantity);
+      const available = item.AvailableWebshop !== false && Number.isFinite(quantity) && quantity > 0;
       rows.push({
         name,
         priceMkd,
         imageUrl: neptunImage(item.Thumbnail),
         source: "neptun",
-        inStock: available ? "yes" : "no",
+        inStock: available ? String(Math.floor(quantity)) : "0",
       });
     }
     page += 1;
@@ -256,66 +259,46 @@ async function concatCategories(
   return groups.flat();
 }
 
-/** Live rows for the same shop files the catalog seed merges. */
-export async function fetchStoreListings(): Promise<Record<string, StoreListing[]>> {
-  const [
-    anhochCpus,
-    anhochGpus,
-    anhochRams,
-    anhochBoards,
-    anhochPsus,
-    anhochCases,
-    anhochSsds,
-    anhochHdds,
-    anhochCoolers,
-    setecCpus,
-    setecGpus,
-    setecRams,
-    gjirafaCpus,
-    gjirafaGpus,
-    gjirafaRams,
-    neptunCpus,
-    neptunGpus,
-    neptunRams,
-  ] = await Promise.all([
-    concatCategories(ANOCH_CATEGORIES.cpus.map((slug) => () => fetchAnhochCategory(slug))),
-    concatCategories(ANOCH_CATEGORIES.gpus.map((slug) => () => fetchAnhochCategory(slug))),
-    concatCategories(ANOCH_CATEGORIES.rams.map((slug) => () => fetchAnhochCategory(slug))),
-    concatCategories(ANOCH_CATEGORIES.motherboards.map((slug) => () => fetchAnhochCategory(slug))),
-    concatCategories(ANOCH_CATEGORIES.psus.map((slug) => () => fetchAnhochCategory(slug))),
-    concatCategories(ANOCH_CATEGORIES.cases.map((slug) => () => fetchAnhochCategory(slug))),
-    concatCategories(ANOCH_CATEGORIES.ssds.map((slug) => () => fetchAnhochCategory(slug))),
-    concatCategories(ANOCH_CATEGORIES.hdds.map((slug) => () => fetchAnhochCategory(slug))),
-    concatCategories(ANOCH_CATEGORIES.coolers.map((slug) => () => fetchAnhochCategory(slug))),
-    fetchSetec(SETEC_CATEGORIES.cpus),
-    fetchSetec(SETEC_CATEGORIES.gpus),
-    fetchSetec(SETEC_CATEGORIES.rams),
-    fetchGjirafaCategory(GJIRAFA_PATHS.cpus),
-    fetchGjirafaCategory(GJIRAFA_PATHS.gpus),
-    fetchGjirafaCategory(GJIRAFA_PATHS.rams),
-    fetchNeptunCategory(NEPTUN_CATEGORIES.cpus),
-    fetchNeptunCategory(NEPTUN_CATEGORIES.gpus),
-    fetchNeptunCategory(NEPTUN_CATEGORIES.rams),
-  ]);
+/** Refresh a category only when every supplier feeding it returned a complete listing. */
+export async function fetchStoreListings() {
+  const jobs: [category: string, file: string, fetch: () => Promise<StoreListing[]>][] = [
+    ["CPU", "anhoch_cpus.csv", () => concatCategories(ANOCH_CATEGORIES.cpus.map((slug) => () => fetchAnhochCategory(slug)))],
+    ["CPU", "setec_cpus.csv", () => fetchSetec(SETEC_CATEGORIES.cpus)],
+    ["CPU", "gjirafa_cpus.csv", () => fetchGjirafaCategory(GJIRAFA_PATHS.cpus)],
+    ["CPU", "neptun_cpus.csv", () => fetchNeptunCategory(NEPTUN_CATEGORIES.cpus)],
+    ["GPU", "anhoch_gpus.csv", () => concatCategories(ANOCH_CATEGORIES.gpus.map((slug) => () => fetchAnhochCategory(slug)))],
+    ["GPU", "setec_gpus.csv", () => fetchSetec(SETEC_CATEGORIES.gpus)],
+    ["GPU", "gjirafa_gpus.csv", () => fetchGjirafaCategory(GJIRAFA_PATHS.gpus)],
+    ["GPU", "neptun_gpus.csv", () => fetchNeptunCategory(NEPTUN_CATEGORIES.gpus)],
+    ["RAM", "anhoch_rams.csv", () => concatCategories(ANOCH_CATEGORIES.rams.map((slug) => () => fetchAnhochCategory(slug)))],
+    ["RAM", "setec_rams.csv", () => fetchSetec(SETEC_CATEGORIES.rams)],
+    ["RAM", "gjirafa_rams.csv", () => fetchGjirafaCategory(GJIRAFA_PATHS.rams)],
+    ["RAM", "neptun_rams.csv", () => fetchNeptunCategory(NEPTUN_CATEGORIES.rams)],
+    ["MOTHERBOARD", "anhoch_motherboards.csv", () => concatCategories(ANOCH_CATEGORIES.motherboards.map((slug) => () => fetchAnhochCategory(slug)))],
+    ["PSU", "anhoch_psus.csv", () => concatCategories(ANOCH_CATEGORIES.psus.map((slug) => () => fetchAnhochCategory(slug)))],
+    ["CASE", "anhoch_cases.csv", () => concatCategories(ANOCH_CATEGORIES.cases.map((slug) => () => fetchAnhochCategory(slug)))],
+    ["SSD", "anhoch_ssds.csv", () => concatCategories(ANOCH_CATEGORIES.ssds.map((slug) => () => fetchAnhochCategory(slug)))],
+    ["SSD", "anhoch_hdds.csv", () => concatCategories(ANOCH_CATEGORIES.hdds.map((slug) => () => fetchAnhochCategory(slug)))],
+    ["COOLER", "anhoch_coolers_fans.csv", () => concatCategories(ANOCH_CATEGORIES.coolers.map((slug) => () => fetchAnhochCategory(slug)))],
+  ];
+  const results = await Promise.allSettled(jobs.map(([, , fetch]) => fetch()));
+  const errors: Record<string, string> = {};
+  const incompleteCategories = new Set<string>();
+  const listings: Record<string, StoreListing[]> = {};
 
-  return {
-    "anhoch_cpus.csv": anhochCpus,
-    "setec_cpus.csv": setecCpus,
-    "gjirafa_cpus.csv": gjirafaCpus,
-    "neptun_cpus.csv": neptunCpus,
-    "anhoch_gpus.csv": anhochGpus,
-    "setec_gpus.csv": setecGpus,
-    "gjirafa_gpus.csv": gjirafaGpus,
-    "neptun_gpus.csv": neptunGpus,
-    "anhoch_rams.csv": anhochRams,
-    "setec_rams.csv": setecRams,
-    "gjirafa_rams.csv": gjirafaRams,
-    "neptun_rams.csv": neptunRams,
-    "anhoch_motherboards.csv": anhochBoards,
-    "anhoch_psus.csv": anhochPsus,
-    "anhoch_cases.csv": anhochCases,
-    "anhoch_ssds.csv": anhochSsds,
-    "anhoch_hdds.csv": anhochHdds,
-    "anhoch_coolers_fans.csv": anhochCoolers,
-  };
+  for (const [index, result] of results.entries()) {
+    if (result.status === "fulfilled") continue;
+    const [category, file] = jobs[index];
+    incompleteCategories.add(category);
+    errors[file] = result.reason instanceof Error ? result.reason.message : String(result.reason);
+  }
+
+  for (const [index, result] of results.entries()) {
+    const [category, file] = jobs[index];
+    if (result.status === "fulfilled" && !incompleteCategories.has(category)) {
+      listings[file] = result.value;
+    }
+  }
+
+  return { listings, errors, incompleteCategories };
 }

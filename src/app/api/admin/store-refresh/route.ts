@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { refreshStoreCatalog } from "@/lib/storeCatalogRefresh";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST() {
   try {

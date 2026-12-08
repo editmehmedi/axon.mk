@@ -6,6 +6,7 @@ import {
   loadAllAnhochParts,
   type AnhochPart,
 } from "../../prisma/anhochInventory";
+import { cpuDedupeKey } from "../../prisma/anhochCpus";
 import { prisma } from "@/lib/db";
 import { fetchStoreListings, type StoreListing } from "@/lib/storeCatalogFetch";
 
@@ -15,17 +16,8 @@ export type StoreRefreshResult = {
   added: number;
   removed: number;
   checked: number;
-};
-
-type DbPart = {
-  id: string;
-  name: string;
-  brand: string;
-  category: string;
-  priceMkd: number;
-  stock: number;
-  imageUrl: string | null;
-  active: boolean;
+  errors: Record<string, string>;
+  skippedCategories: string[];
 };
 
 function csvCell(value: string): string {
@@ -45,6 +37,7 @@ function writeListings(dir: string, file: string, rows: StoreListing[]) {
 }
 
 function partKey(part: { category: string; brand: string; name: string }): string {
+  if (part.category === "CPU") return `CPU|${cpuDedupeKey(part.name, part.brand)}`;
   return `${part.category}|${part.brand}|${part.name}`.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
@@ -130,10 +123,12 @@ function createData(part: AnhochPart) {
 /** Pull Anhoch, Setec, Neptun, and Gjirafa and apply price, stock, and catalog changes. */
 export async function refreshStoreCatalog(options?: { apply?: boolean }): Promise<StoreRefreshResult> {
   const apply = options?.apply !== false;
-  const listings = await fetchStoreListings();
+  const { listings, errors, incompleteCategories } = await fetchStoreListings();
+  if (!Object.keys(listings).length) {
+    throw new Error(`No complete supplier categories. ${Object.values(errors).join("; ")}`);
+  }
   const checked = Object.values(listings).reduce((sum, rows) => sum + rows.length, 0);
   const fresh = dedupeOffers(await loadFreshParts(listings));
-  const freshByKey = new Map(fresh.map((part) => [partKey(part), part]));
 
   const existing = await prisma.part.findMany({
     select: {
@@ -145,6 +140,7 @@ export async function refreshStoreCatalog(options?: { apply?: boolean }): Promis
       stock: true,
       imageUrl: true,
       active: true,
+      includesCooler: true,
     },
   });
 
@@ -153,14 +149,32 @@ export async function refreshStoreCatalog(options?: { apply?: boolean }): Promis
   let prices = 0;
   let stocks = 0;
   let removed = 0;
-  const matched = new Set<string>();
-
+  const matchedIds = new Set<string>();
+  const existingByKey = new Map<string, (typeof existing)[number][]>();
   for (const part of existing) {
     if (isStockCoolerPart(part)) continue;
-    const next = freshByKey.get(partKey(part));
-    if (!next) continue;
-    matched.add(partKey(part));
+    const key = partKey(part);
+    const candidates = existingByKey.get(key) ?? [];
+    candidates.push(part);
+    existingByKey.set(key, candidates);
+  }
+
+  for (const next of fresh) {
+    const candidates = existingByKey.get(partKey(next)) ?? [];
+    const part = candidates.find((candidate) => candidate.active && candidate.name === next.name)
+      ?? candidates.find((candidate) => candidate.active)
+      ?? candidates.find((candidate) => candidate.name === next.name)
+      ?? candidates[0];
+    if (!part) {
+      creates.push(createData(next));
+      continue;
+    }
+    matchedIds.add(part.id);
     const data: Record<string, unknown> = {};
+    if (part.name !== next.name) data.name = next.name;
+    if (next.category === "CPU" && part.includesCooler !== next.includesCooler) {
+      data.includesCooler = next.includesCooler;
+    }
     if (part.priceMkd !== next.priceMkd) {
       data.priceMkd = next.priceMkd;
       prices += 1;
@@ -170,20 +184,16 @@ export async function refreshStoreCatalog(options?: { apply?: boolean }): Promis
       stocks += 1;
       if (next.stock > 0 && part.stock === 0 && !part.active) data.active = true;
     }
-    if (next.imageUrl && isStoreImage(part.imageUrl) && part.imageUrl !== next.imageUrl) {
+    if (next.imageUrl && isCatalogPart(part) && part.imageUrl !== next.imageUrl) {
       data.imageUrl = next.imageUrl;
     }
     if (Object.keys(data).length) updates.push({ id: part.id, data });
   }
 
-  for (const part of fresh) {
-    if (!matched.has(partKey(part))) creates.push(createData(part));
-  }
-
   const removals: string[] = [];
   for (const part of existing) {
-    if (!isCatalogPart(part)) continue;
-    if (freshByKey.has(partKey(part))) continue;
+    if (incompleteCategories.has(part.category) || !isCatalogPart(part)) continue;
+    if (matchedIds.has(part.id)) continue;
     if (part.stock === 0 && !part.active) continue;
     removals.push(part.id);
   }
@@ -212,5 +222,5 @@ export async function refreshStoreCatalog(options?: { apply?: boolean }): Promis
     );
   }
 
-  return { prices, stocks, added: creates.length, removed, checked };
+  return { prices, stocks, added: creates.length, removed, checked, errors, skippedCategories: [...incompleteCategories] };
 }

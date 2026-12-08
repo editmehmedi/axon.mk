@@ -1,7 +1,7 @@
 const SEARCH_URL = "https://search.sp.solslab.dev/indexes/products/search";
 // Public search key already shipped in Setec's browser storefront.
-const SEARCH_API_KEY =
-  "c0424dab588b8cbbbe0a4809fc10b5f1c0c7d183b5b28ebe799f3fbf583ab358";
+const SEARCH_API_KEY = process.env.SETEC_PUBLIC_SEARCH_KEY?.trim() ||
+  "0103a5ae50a142fd549517741eabd35ae882593d9e8a2df8d37afad3ceb394d1";
 
 type SetecHit = {
   handle?: string;
@@ -62,6 +62,7 @@ export async function listSetecCategory(categoryName: string): Promise<
         attributesToRetrieve: ["title", "thumbnail", "total_web_quantity", "variants"],
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) throw new Error(`Setec ${categoryName} HTTP ${res.status}`);
     const data = (await res.json()) as {
@@ -72,10 +73,11 @@ export async function listSetecCategory(categoryName: string): Promise<
     total = data.estimatedTotalHits ?? data.totalHits ?? 0;
     if (total > 800) throw new Error(`Setec ${categoryName} listing looks unfiltered`);
     const hits = data.hits ?? [];
-    if (!hits.length) break;
+    if (!hits.length) throw new Error(`Setec ${categoryName} returned an empty page (${page})`);
     for (const hit of hits) {
       const price = hit.variants?.[0]?.calculated_price;
-      const priceMkd = Math.round(price?.calculated_amount ?? price?.original_amount ?? 0);
+      // The calculated price can require Setec Club membership.
+      const priceMkd = Math.round(price?.original_amount ?? price?.calculated_amount ?? 0);
       const title = hit.title?.trim() ?? "";
       if (!title || priceMkd <= 0) continue;
       rows.push({
