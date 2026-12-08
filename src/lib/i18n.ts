@@ -542,6 +542,7 @@ const en: Dict = {
   "sell.pcSpecsRequired": "Sell PC requires CPU, Cooler, Motherboard, RAM, GPU, SSD, PSU, and Case.",
   "sell.fieldPrice": "Price (MKD)",
   "sell.fieldImage": "Image",
+  "sell.photoRequired": "Upload a photo before submitting.",
   "sell.fieldDescription": "Description (optional)",
   "sell.descPlaceholder": "Condition, extras, city…",
   "sell.submit": "Submit for approval",
@@ -576,6 +577,7 @@ const en: Dict = {
   "sell.cat.OTHER": "Other",
 
   "admin.listingsTitle": "User sell requests",
+  "admin.listingSubmittedAt": "Submitted {when}",
   "admin.listingsHint":
     "Approve listings — Sell PC appears on Pre-Built PCs; parts under Used Parts.",
   "admin.listingsPending": "Pending",
@@ -1183,6 +1185,7 @@ const sq: Dict = {
   "sell.pcSpecsRequired": "Shit PC kërkon CPU, Cooler, Motherboard, RAM, GPU, SSD, PSU dhe Case.",
   "sell.fieldPrice": "Çmimi (MKD)",
   "sell.fieldImage": "Foto",
+  "sell.photoRequired": "Ngarko një foto para se ta dërgosh.",
   "sell.fieldDescription": "Përshkrimi (opsional)",
   "sell.descPlaceholder": "Gjendja, shtesa, qyteti…",
   "sell.submit": "Dërgo për aprovim",
@@ -1217,6 +1220,7 @@ const sq: Dict = {
   "sell.cat.OTHER": "Tjetër",
 
   "admin.listingsTitle": "Kërkesat e shitjes nga përdoruesit",
+  "admin.listingSubmittedAt": "Dërguar më {when}",
   "admin.listingsHint":
     "Aprovo listimet — Shit PC shfaqet te PC të Gatshme; pjesët te Pjesë të Përdorura.",
   "admin.listingsPending": "Në pritje",
@@ -1824,6 +1828,7 @@ const mk: Dict = {
   "sell.pcSpecsRequired": "Продај PC бара CPU, Cooler, Motherboard, RAM, GPU, SSD, PSU и Case.",
   "sell.fieldPrice": "Цена (MKD)",
   "sell.fieldImage": "Слика",
+  "sell.photoRequired": "Прикачи слика пред да го испратиш огласот.",
   "sell.fieldDescription": "Опис (опционално)",
   "sell.descPlaceholder": "Состојба, додатоци, град…",
   "sell.submit": "Поднеси за одобрување",
@@ -1858,6 +1863,7 @@ const mk: Dict = {
   "sell.cat.OTHER": "Друго",
 
   "admin.listingsTitle": "Барања за продажба од корисници",
+  "admin.listingSubmittedAt": "Поднесено на {when}",
   "admin.listingsHint":
     "Одобри објави — Продај PC оди на Готови Конфигурации; деловите на Половни делови.",
   "admin.listingsPending": "На чекање",

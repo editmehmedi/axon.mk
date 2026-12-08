@@ -100,6 +100,38 @@ async function adminNotifyEmails(): Promise<string[]> {
   return [...new Set([...fromEnv, ...extra])];
 }
 
+export async function sendAdminNewListingEmail(listing: {
+  name: string;
+  category: string;
+  priceMkd: number;
+  createdAt: Date;
+}): Promise<void> {
+  if (!smtpConfigured()) throw new Error("SMTP is not configured for listing alerts");
+  const to = await adminNotifyEmails();
+  if (!to.length) throw new Error("No recipients configured for listing alerts");
+  const reviewUrl = "https://axon.mk/admin#listings";
+  const submitted = new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Skopje",
+  }).format(listing.createdAt);
+  const details = [
+    listing.name,
+    `Category: ${listing.category}`,
+    `Asking price: ${formatMkd(listing.priceMkd)}`,
+    `Submitted: ${submitted} (Skopje time)`,
+  ];
+
+  await sendMail({
+    to,
+    subject: "AXON.MK · New listing awaiting approval",
+    text: ["A seller submitted a listing for review.", "", ...details, "", `Review and approve or reject: ${reviewUrl}`].join("\n"),
+    html: `<p>A seller submitted a listing for review.</p>
+      <ul>${details.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+      <p><a href="${reviewUrl}">Review in the admin console</a></p>`,
+  });
+}
+
 function buildOrderEmailHtml(payload: OrderEmailPayload): string {
   const rows = payload.lines
     .map((line) => {

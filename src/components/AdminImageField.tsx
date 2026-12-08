@@ -10,6 +10,7 @@ export function AdminImageField({
   onChange,
   compact = false,
   showPreview = true,
+  allowUrl = true,
   previewSrc,
   previewAlt = "preview",
   uploadUrl = "/api/admin/upload",
@@ -18,6 +19,7 @@ export function AdminImageField({
   onChange: (url: string) => void;
   compact?: boolean;
   showPreview?: boolean;
+  allowUrl?: boolean;
   previewSrc?: string | null;
   previewAlt?: string;
   uploadUrl?: string;
@@ -54,8 +56,8 @@ export function AdminImageField({
 
   return (
     <div className="space-y-2">
-      <div className={`grid gap-2 ${compact ? "sm:grid-cols-[1fr_auto]" : "sm:grid-cols-[1fr_auto]"}`}>
-        <input
+      <div className={`grid gap-2 ${allowUrl ? "sm:grid-cols-[1fr_auto]" : ""}`}>
+        {allowUrl && <input
           className={`${inputClass} min-w-0`}
           placeholder={t("admin.fieldImageUrl")}
           value={value}
@@ -63,7 +65,7 @@ export function AdminImageField({
             setError(null);
             onChange(e.target.value);
           }}
-        />
+        />}
         <div className="flex items-center gap-2">
           <input
             ref={inputRef}

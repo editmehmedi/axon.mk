@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ProductImage } from "@/components/ProductImage";
 import { useI18n } from "@/components/LanguageProvider";
+import { formatLocalDateTime } from "@/lib/constants";
 import { proxiedExternalImage } from "@/lib/partImages";
 
 type AdminListing = {
@@ -238,6 +239,11 @@ export function AdminListings({ onMessage }: { onMessage?: (msg: string) => void
                   <p className="mt-2 text-xs text-[var(--text-muted)]">
                     {item.sellerName} · {item.sellerEmail}
                     {item.sellerPhone ? ` · ${item.sellerPhone}` : ""}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    <time dateTime={item.createdAt}>
+                      {t("admin.listingSubmittedAt", { when: formatLocalDateTime(item.createdAt) })}
+                    </time>
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {item.status === "pending" && (

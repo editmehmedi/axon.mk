@@ -185,7 +185,9 @@ export default function AdminPage() {
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => setMe(d.user));
-    load().catch(() => setError("UNAUTHORIZED"));
+    load().then(() => {
+      if (window.location.hash === "#listings") setTab("listings");
+    }).catch(() => setError("UNAUTHORIZED"));
   }, []);
 
   async function updateStatus(orderId: string, status: OrderStatusCode, note?: string) {

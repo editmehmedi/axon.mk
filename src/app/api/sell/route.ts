@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { sendAdminNewListingEmail } from "@/lib/email";
 import { prisma } from "@/lib/db";
 import { getSession, requireUser } from "@/lib/auth";
 import { isListingCategory, LISTING_CATEGORIES, PART_LISTING_CATEGORIES } from "@/lib/listingCategories";
@@ -18,7 +19,7 @@ const createSchema = z.object({
   name: z.string().trim().min(2).max(120),
   category: z.string().trim().min(1),
   priceMkd: z.coerce.number().int().min(1).max(10_000_000),
-  imageUrl: z.union([z.string().max(2000), z.null()]).optional(),
+  imageUrl: z.string().trim().max(2000).nullish(),
   description: z.union([z.string().max(2000), z.null()]).optional(),
   cpuLabel: specField,
   coolerLabel: specField,
@@ -240,10 +241,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const imageUrl =
-      typeof body.imageUrl === "string" && body.imageUrl.trim()
-        ? body.imageUrl.trim()
-        : null;
+    const imageUrl = body.imageUrl;
+    const photoId = imageUrl?.match(/^\/api\/sell\/photo\/([a-z0-9]+)$/)?.[1];
+    const photo = photoId
+      ? await prisma.listingPhoto.findFirst({
+          where: { id: photoId, sellerId: session.id },
+          select: { id: true },
+        })
+      : null;
+    if (!imageUrl || !photo) {
+      return NextResponse.json({ error: "Upload a photo before submitting." }, { status: 400 });
+    }
     const description =
       typeof body.description === "string" ? body.description.trim() : "";
 
@@ -293,7 +301,15 @@ export async function POST(req: Request) {
     }
     if (!listing) throw lastErr instanceof Error ? lastErr : new Error("Create failed");
 
-    return NextResponse.json({ item: mapListing(listing) }, { status: 201 });
+    const savedListing = listing;
+    after(async () => {
+      try {
+        await sendAdminNewListingEmail(savedListing);
+      } catch (error) {
+        console.error("[sell] Listing notification failed", savedListing.id, error);
+      }
+    });
+    return NextResponse.json({ item: mapListing(savedListing) }, { status: 201 });
   } catch (e) {
     console.error("[sell POST]", e);
     if (isZodError(e)) {

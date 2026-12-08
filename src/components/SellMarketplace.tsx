@@ -120,6 +120,10 @@ export function SellMarketplace() {
         setError(t("sell.createFailed"));
         return;
       }
+      if (!form.imageUrl.trim()) {
+        setError(t("sell.photoRequired"));
+        return;
+      }
       if (form.category === "PC") {
         const missing = PC_SPEC_FIELDS.filter((f) => !form[f.key].trim());
         if (missing.length) {
@@ -134,7 +138,7 @@ export function SellMarketplace() {
           name: form.name.trim(),
           category: form.category,
           priceMkd: Math.round(price),
-          imageUrl: form.imageUrl.trim() || null,
+          imageUrl: form.imageUrl.trim(),
           description: form.description.trim() || null,
           cpuLabel: form.cpuLabel.trim(),
           coolerLabel: form.coolerLabel.trim(),
@@ -283,11 +287,12 @@ export function SellMarketplace() {
               </div>
 
               <div>
-                <label className="label">{t("sell.fieldImage")}</label>
+                <p className="label">{t("sell.photoRequired")}</p>
                 <AdminImageField
                   value={form.imageUrl}
-                  onChange={(url) => setForm({ ...form, imageUrl: url })}
+                  onChange={(url) => setForm((current) => ({ ...current, imageUrl: url }))}
                   uploadUrl="/api/sell/upload"
+                  allowUrl={false}
                   previewAlt={form.name || "listing"}
                 />
               </div>
