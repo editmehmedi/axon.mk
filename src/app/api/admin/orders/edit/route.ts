@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { sendOrderEditedEmail } from "@/lib/email";
 import { prisma } from "@/lib/db";
 import {
   checkCompatibility,
@@ -39,7 +40,7 @@ export async function PATCH(req: Request) {
   try {
     await requireAdmin();
     const data = editSchema.parse(await req.json());
-    await prisma.$transaction(async (tx) => {
+    const notification = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
         where: { id: data.orderId },
         include: { items: { include: { part: true } } },
@@ -52,18 +53,32 @@ export async function PATCH(req: Request) {
         throw new EditError("Orders can be edited before they are handed to the courier.", 409);
       }
 
+      const contact = {
+        customerName: data.customerName,
+        customerPhone: data.customerPhone,
+        customerEmail: data.customerEmail || null,
+        customerAddress: data.customerAddress,
+        city: data.city,
+      };
+      const contactChanged = (Object.keys(contact) as (keyof typeof contact)[])
+        .some((field) => contact[field] !== order[field]);
+      if (!contactChanged && !data.items) return null;
+
+      const email = {
+        customerEmail: contact.customerEmail,
+        customerName: contact.customerName,
+        emailLocale: order.emailLocale,
+        trackingCode: order.trackingCode,
+        totalMkd: order.totalMkd,
+        contactChanged,
+        partChanges: [] as { before?: string; after?: string }[],
+      };
       const changes = await tx.order.updateMany({
         where: { id: order.id, updatedAt: order.updatedAt, status: order.status },
-        data: {
-          customerName: data.customerName,
-          customerPhone: data.customerPhone,
-          customerEmail: data.customerEmail || null,
-          customerAddress: data.customerAddress,
-          city: data.city,
-        },
+        data: contact,
       });
       if (changes.count !== 1) throw new EditError("This order changed. Refresh it and try again.", 409);
-      if (!data.items) return;
+      if (!data.items) return email;
       if (order.type !== "CUSTOM") throw new EditError("Only custom orders can have their parts edited.");
 
       const oldLines = new Map(order.items.map((line) => [line.id, line]));
@@ -105,6 +120,20 @@ export async function PATCH(req: Request) {
         throw new EditError("A custom order requires a CPU, motherboard, and case.");
       }
 
+      const previousByCategory = new Map(order.items.map((line) => [line.category, line]));
+      const nextByCategory = new Map(lines.map((line) => [line.category, line]));
+      for (const category of new Set([...previousByCategory.keys(), ...nextByCategory.keys()])) {
+        const before = previousByCategory.get(category);
+        const after = nextByCategory.get(category);
+        if (before?.partId === after?.partId && before?.label === after?.label &&
+            before?.qty === after?.qty && before?.priceMkd === after?.priceMkd) continue;
+        email.partChanges.push({
+          before: before ? `${before.qty} × ${before.label}` : undefined,
+          after: after ? `${after.qty} × ${after.label}` : undefined,
+        });
+      }
+      if (!email.partChanges.length) return contactChanged ? email : null;
+
       const compatibilityErrors = (rows: typeof lines) => {
         const selection: CompatSelection = {};
         for (const line of rows) {
@@ -139,16 +168,27 @@ export async function PATCH(req: Request) {
       }
 
       const partsCostMkd = lines.reduce((sum, line) => sum + line.priceMkd * line.qty, 0);
+      email.totalMkd = partsCostMkd + order.assemblyFeeMkd;
       await tx.order.update({
         where: { id: order.id },
         data: {
           partsCostMkd,
-          totalMkd: partsCostMkd + order.assemblyFeeMkd,
+          totalMkd: email.totalMkd,
           items: { deleteMany: {}, create: lines },
           statusHistory: { create: { status: order.status, note: "Order parts updated by admin." } },
         },
       });
+      return email;
     });
+    if (notification?.customerEmail) {
+      after(async () => {
+        try {
+          await sendOrderEditedEmail(notification);
+        } catch (error) {
+          console.error("[email] Order edit notification failed", data.orderId, error);
+        }
+      });
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof EditError) {

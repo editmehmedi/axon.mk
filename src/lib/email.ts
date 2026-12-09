@@ -290,6 +290,43 @@ export async function sendOrderStatusEmail(order: {
   });
 }
 
+export async function sendOrderEditedEmail(order: {
+  customerEmail: string | null;
+  customerName: string;
+  emailLocale: string;
+  trackingCode: string;
+  totalMkd: number;
+  contactChanged: boolean;
+  partChanges: { before?: string; after?: string }[];
+}): Promise<void> {
+  const to = order.customerEmail?.trim();
+  if (!to) return;
+  if (!smtpConfigured()) throw new Error("SMTP is not configured for order edit emails");
+
+  const locale = LOCALES.find(({ code }) => code === order.emailLocale)?.code ?? DEFAULT_LOCALE;
+  const subject = translate(locale, "email.orderEdit.subject");
+  const greeting = translate(locale, "email.orderStatus.greeting", { name: order.customerName });
+  const details = order.partChanges.map(({ before, after }) =>
+    translate(locale, before && after ? "email.orderEdit.replaced" : before ? "email.orderEdit.removed" : "email.orderEdit.added", {
+      before: before ?? "",
+      after: after ?? "",
+    }),
+  );
+  if (order.contactChanged) details.push(translate(locale, "email.orderEdit.contact"));
+  const total = translate(locale, "email.orderEdit.total", { amount: formatMkd(order.totalMkd) });
+  const trackingLabel = translate(locale, "email.orderStatus.track");
+  const trackingUrl = `https://axon.mk/orders/${encodeURIComponent(order.trackingCode)}`;
+  await sendMail({
+    to,
+    subject: `${subject} — ${order.trackingCode}`,
+    text: [greeting, subject, ...details, total, `${trackingLabel}: ${trackingUrl}`].join("\n\n"),
+    html: `<p>${escapeHtml(greeting)}</p><p>${escapeHtml(subject)}</p>
+      <ul>${details.map((detail) => `<li>${escapeHtml(detail)}</li>`).join("")}</ul>
+      <p><strong>${escapeHtml(total)}</strong></p>
+      <p><a href="${escapeHtml(trackingUrl)}">${escapeHtml(trackingLabel)}</a></p>`,
+  });
+}
+
 /** Sends a new-order alert to support Gmail and every admin account. */
 export async function sendAdminNewOrderEmail(payload: OrderEmailPayload): Promise<void> {
   const to = await adminNotifyEmails();
