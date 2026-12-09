@@ -11,6 +11,7 @@ import {
   type CompatPart,
   type CompatSelection,
 } from "@/lib/compatibility";
+import { inferStoreIdFromImageUrl } from "@/lib/partStores";
 import { inferListingPartSpecs } from "@/lib/listingSpecs";
 import { BUILDER_STEPS } from "@/lib/constants";
 
@@ -160,6 +161,9 @@ export async function PATCH(req: Request) {
       for (const [id, delta] of [...quantities].sort(([a], [b]) => a.localeCompare(b))) {
         const part = parts.get(id);
         if (!delta || !part || isStockCoolerPart(part)) continue;
+        // Suppliers can sell out independently. Only a supplier refresh can restore their stock.
+        const supplierStock = inferStoreIdFromImageUrl(part.imageUrl) || part.imageUrl?.startsWith("/parts/exact/");
+        if (delta < 0 && supplierStock) continue;
         const updated = await tx.part.updateMany({
           where: { id, ...(delta > 0 ? { active: true, stock: { gte: delta } } : {}) },
           data: { stock: { decrement: delta } },
