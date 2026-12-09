@@ -133,6 +133,35 @@ export async function sendAdminNewListingEmail(listing: {
   });
 }
 
+export async function sendSellerListingDecisionEmail(listing: {
+  to: string;
+  sellerName: string;
+  listingName: string;
+  priceMkd: number;
+  decision: "active" | "rejected";
+  rejectionReason: string | null;
+}): Promise<void> {
+  if (!smtpConfigured()) throw new Error("SMTP is not configured for seller notifications");
+
+  const approved = listing.decision === "active";
+  const subject = approved ? "Your AXON.MK listing was approved" : "Your AXON.MK listing was declined";
+  const greeting = `Hi ${listing.sellerName},`;
+  const detail = approved
+    ? `Your listing for ${listing.listingName} is now live at ${formatMkd(listing.priceMkd)}.`
+    : `We reviewed your listing for ${listing.listingName} and it was not approved.`;
+  const reason = !approved && listing.rejectionReason ? `Reason: ${listing.rejectionReason}` : "";
+  const url = "https://axon.mk/sell";
+
+  await sendMail({
+    to: listing.to,
+    subject,
+    text: [greeting, detail, reason, `View your listings: ${url}`].filter(Boolean).join("\n\n"),
+    html: `<p>${escapeHtml(greeting)}</p><p>${escapeHtml(detail)}</p>
+      ${reason ? `<p>${escapeHtml(reason).replace(/\r?\n/g, "<br>")}</p>` : ""}
+      <p><a href="${url}">View your listings</a></p>`,
+  });
+}
+
 function buildOrderEmailHtml(payload: OrderEmailPayload): string {
   const rows = payload.lines
     .map((line) => {

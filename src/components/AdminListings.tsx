@@ -14,6 +14,7 @@ type AdminListing = {
   priceMkd: number;
   imageUrl: string | null;
   status: string;
+  rejectionReason: string | null;
   createdAt: string;
   sellerName: string;
   sellerEmail: string;
@@ -26,6 +27,8 @@ export function AdminListings({ onMessage }: { onMessage?: (msg: string) => void
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"pending" | "all">("pending");
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const [rejection, setRejection] = useState<{ id: string; reason: string } | null>(null);
+  const [rejecting, setRejecting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,7 +54,7 @@ export function AdminListings({ onMessage }: { onMessage?: (msg: string) => void
   async function setStatus(
     id: string,
     status: "active" | "rejected" | "hidden",
-    priceMkd?: number,
+    details: { priceMkd?: number; rejectionReason?: string } = {},
   ) {
     const res = await fetch("/api/admin/listings", {
       method: "PATCH",
@@ -59,13 +62,13 @@ export function AdminListings({ onMessage }: { onMessage?: (msg: string) => void
       body: JSON.stringify({
         id,
         status,
-        ...(priceMkd !== undefined ? { priceMkd } : {}),
+        ...details,
       }),
     });
     const data = await res.json();
     if (!res.ok) {
       onMessage?.(data.error || t("admin.listingsError"));
-      return;
+      return false;
     }
     onMessage?.(
       status === "active"
@@ -75,6 +78,21 @@ export function AdminListings({ onMessage }: { onMessage?: (msg: string) => void
           : t("admin.listingHidden"),
     );
     await load();
+    return true;
+  }
+
+  async function reject(id: string, reason: string) {
+    if (!reason.trim() || rejecting) return;
+    setRejecting(true);
+    try {
+      if (await setStatus(id, "rejected", { rejectionReason: reason.trim() })) {
+        setRejection(null);
+      }
+    } catch {
+      onMessage?.(t("admin.listingsError"));
+    } finally {
+      setRejecting(false);
+    }
   }
 
   async function removeListing(id: string, name: string) {
@@ -129,7 +147,7 @@ export function AdminListings({ onMessage }: { onMessage?: (msg: string) => void
       onMessage?.(t("admin.priceInvalid"));
       return;
     }
-    await setStatus(item.id, "active", priceMkd);
+    await setStatus(item.id, "active", { priceMkd });
   }
 
   const visible = items.filter((item) => (filter === "pending" ? item.status === "pending" : true));
@@ -258,7 +276,8 @@ export function AdminListings({ onMessage }: { onMessage?: (msg: string) => void
                         <button
                           type="button"
                           className="btn btn-ghost !px-3 !py-1.5 !text-xs text-[var(--danger,#f87171)]"
-                          onClick={() => void setStatus(item.id, "rejected")}
+                          onClick={() => setRejection({ id: item.id, reason: "" })}
+                          aria-expanded={rejection?.id === item.id}
                         >
                           {t("admin.rejectListing")}
                         </button>
@@ -290,6 +309,41 @@ export function AdminListings({ onMessage }: { onMessage?: (msg: string) => void
                       {t("admin.deleteListing")}
                     </button>
                   </div>
+                  {item.status === "pending" && rejection?.id === item.id && (
+                    <form
+                      className="mt-3 space-y-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void reject(item.id, rejection.reason);
+                      }}
+                    >
+                      <label className="label" htmlFor={`rejection-${item.id}`}>
+                        {t("admin.rejectionReason")}
+                      </label>
+                      <textarea
+                        id={`rejection-${item.id}`}
+                        className="input min-h-20 resize-y"
+                        required
+                        maxLength={1000}
+                        value={rejection.reason}
+                        onChange={(event) => setRejection({ id: item.id, reason: event.target.value })}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button type="submit" className="btn btn-primary" disabled={rejecting || !rejection.reason.trim()}>
+                          {t("admin.rejectAndEmail")}
+                        </button>
+                        <button type="button" className="btn btn-ghost" disabled={rejecting} onClick={() => setRejection(null)}>
+                          {t("admin.cancel")}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {item.status === "rejected" && item.rejectionReason && (
+                    <div className="mt-3 text-sm text-[var(--text-muted)]">
+                      <p className="font-medium">{t("admin.rejectionReason")}</p>
+                      <p className="whitespace-pre-wrap break-words">{item.rejectionReason}</p>
+                    </div>
+                  )}
                 </div>
               </li>
             );

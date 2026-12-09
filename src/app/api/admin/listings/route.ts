@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { sendSellerListingDecisionEmail } from "@/lib/email";
 import { requireAdmin } from "@/lib/auth";
 
 const patchSchema = z
@@ -8,6 +9,7 @@ const patchSchema = z
     id: z.string().min(1),
     status: z.enum(["active", "rejected", "hidden"]).optional(),
     priceMkd: z.number().int().min(1).max(10_000_000).optional(),
+    rejectionReason: z.string().trim().min(1).max(1000).optional(),
   })
   .refine((data) => data.status !== undefined || data.priceMkd !== undefined, {
     message: "Nothing to update",
@@ -34,6 +36,7 @@ export async function GET() {
         priceMkd: row.priceMkd,
         imageUrl: row.imageUrl,
         status: row.status,
+        rejectionReason: row.rejectionReason,
         createdAt: row.createdAt.toISOString(),
         sellerId: row.sellerId,
         sellerName: row.seller.name,
@@ -54,21 +57,45 @@ export async function PATCH(req: Request) {
     await requireAdmin();
     const body = patchSchema.parse(await req.json());
 
+    if (body.status === "rejected" && !body.rejectionReason) {
+      return NextResponse.json({ error: "Enter a reason for rejecting this listing." }, { status: 400 });
+    }
+
     const existing = await prisma.userListing.findUnique({ where: { id: body.id } });
     if (!existing) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
     const item = await prisma.userListing.update({
-      where: { id: body.id },
+      where: { id: body.id, ...(body.status ? { status: existing.status } : {}) },
       data: {
         ...(body.status ? { status: body.status } : {}),
+        ...(body.status === "rejected" ? { rejectionReason: body.rejectionReason } : {}),
+        ...(body.status === "active" ? { rejectionReason: null } : {}),
         ...(body.priceMkd !== undefined ? { priceMkd: body.priceMkd } : {}),
       },
       include: {
         seller: { select: { id: true, name: true, email: true, phone: true } },
       },
     });
+
+    const decision = body.status;
+    if ((decision === "active" || decision === "rejected") && decision !== existing.status) {
+      after(async () => {
+        try {
+          await sendSellerListingDecisionEmail({
+            to: item.seller.email,
+            sellerName: item.seller.name,
+            listingName: item.name,
+            priceMkd: item.priceMkd,
+            decision,
+            rejectionReason: item.rejectionReason,
+          });
+        } catch (error) {
+          console.error("[email] Listing decision notification failed", item.id, decision, error);
+        }
+      });
+    }
 
     return NextResponse.json({
       item: {
@@ -79,6 +106,7 @@ export async function PATCH(req: Request) {
         priceMkd: item.priceMkd,
         imageUrl: item.imageUrl,
         status: item.status,
+        rejectionReason: item.rejectionReason,
         createdAt: item.createdAt.toISOString(),
         sellerId: item.sellerId,
         sellerName: item.seller.name,
@@ -87,6 +115,9 @@ export async function PATCH(req: Request) {
       },
     });
   } catch (e) {
+    if (e && typeof e === "object" && "code" in e && e.code === "P2025") {
+      return NextResponse.json({ error: "Listing changed. Refresh and try again." }, { status: 409 });
+    }
     if (e instanceof z.ZodError) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     }
