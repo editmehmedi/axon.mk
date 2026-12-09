@@ -33,6 +33,7 @@ const customerSchema = z.object({
   customerName: z.string().trim().min(2),
   customerPhone: z.string().trim().min(6),
   customerEmail: z.string().trim().email(),
+  emailStatusUpdates: z.boolean().default(true),
   customerAddress: z.string().trim().min(3),
   city: z.string().trim().min(2),
 });
@@ -103,6 +104,7 @@ export async function POST(req: Request) {
             customerName: data.customerName,
             customerPhone: data.customerPhone,
             customerEmail: data.customerEmail,
+            emailStatusUpdates: data.emailStatusUpdates,
             customerAddress: data.customerAddress,
             city: data.city,
             partsCostMkd: prebuilt.priceMkd,
@@ -450,6 +452,7 @@ export async function POST(req: Request) {
             customerName: data.customerName,
             customerPhone: data.customerPhone,
             customerEmail: data.customerEmail,
+            emailStatusUpdates: data.emailStatusUpdates,
             customerAddress: data.customerAddress,
             city: data.city,
             partsCostMkd: partsCost,

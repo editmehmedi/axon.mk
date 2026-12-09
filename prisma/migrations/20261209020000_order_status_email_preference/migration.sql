@@ -1,0 +1,1 @@
+ALTER TABLE "Order" ADD COLUMN "emailStatusUpdates" BOOLEAN NOT NULL DEFAULT true;

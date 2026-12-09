@@ -169,6 +169,7 @@ export function AiBuildView({ minimums }: { minimums: Record<AiUseCase, number> 
     customerName: string;
     customerPhone: string;
     customerEmail: string;
+    emailStatusUpdates: boolean;
     customerAddress: string;
     city: string;
   }) {

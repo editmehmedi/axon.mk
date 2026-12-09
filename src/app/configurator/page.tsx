@@ -1140,6 +1140,7 @@ export default function ConfiguratorPage() {
     customerName: string;
     customerPhone: string;
     customerEmail: string;
+    emailStatusUpdates: boolean;
     customerAddress: string;
     city: string;
   }) {

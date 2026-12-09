@@ -165,6 +165,7 @@ model Order {
   customerName    String
   customerPhone   String
   customerEmail   String?
+  emailStatusUpdates Boolean   @default(true)
   customerAddress String
   city            String      @default("Скопје")
   partsCostMkd    Int

@@ -16,6 +16,7 @@ type Props = {
     customerName: string;
     customerPhone: string;
     customerEmail: string;
+    emailStatusUpdates: boolean;
     customerAddress: string;
     city: string;
   }) => Promise<void>;
@@ -30,6 +31,7 @@ export function CheckoutModal({ open, onClose, title, totalMkd, needsToRun = [],
     customerName: "",
     customerPhone: "",
     customerEmail: "",
+    emailStatusUpdates: false,
     customerAddress: "",
     city: "Skopje",
   });
@@ -67,7 +69,7 @@ export function CheckoutModal({ open, onClose, title, totalMkd, needsToRun = [],
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-4 sm:items-center">
-      <div className="glass-strong w-full max-w-lg rounded-2xl p-6 fade-up">
+      <div className="glass-strong max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl p-6 fade-up">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <h2 className="section-title text-xl">{title}</h2>
@@ -100,6 +102,16 @@ export function CheckoutModal({ open, onClose, title, totalMkd, needsToRun = [],
               />
             </div>
           ))}
+
+          <label className="flex cursor-pointer items-center gap-2 py-1 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 shrink-0 accent-[var(--cyan)]"
+              checked={form.emailStatusUpdates}
+              onChange={(e) => setForm({ ...form, emailStatusUpdates: e.target.checked })}
+            />
+            {t("checkout.emailStatusUpdates")}
+          </label>
 
           <div className="rounded-xl border border-[var(--border)] bg-[rgba(7,11,18,0.5)] p-3 text-sm">
             <div className="flex justify-between">

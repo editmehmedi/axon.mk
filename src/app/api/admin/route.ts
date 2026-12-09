@@ -48,7 +48,11 @@ export async function PATCH(req: Request) {
       include: { statusHistory: { orderBy: { createdAt: "asc" } } },
     });
 
-    if (updated.customerEmail && ORDER_STATUSES.indexOf(updated.status) > ORDER_STATUSES.indexOf(order.status)) {
+    if (
+      updated.emailStatusUpdates &&
+      updated.customerEmail &&
+      ORDER_STATUSES.indexOf(updated.status) > ORDER_STATUSES.indexOf(order.status)
+    ) {
       after(async () => {
         try {
           await sendOrderStatusEmail(updated);

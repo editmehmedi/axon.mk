@@ -239,6 +239,7 @@ function CatalogInner({
     customerName: string;
     customerPhone: string;
     customerEmail: string;
+    emailStatusUpdates: boolean;
     customerAddress: string;
     city: string;
   }) {
