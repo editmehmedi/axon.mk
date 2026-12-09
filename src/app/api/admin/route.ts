@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdmin, requireHeadAdmin } from "@/lib/auth";
 import { generateCargoCode, ORDER_STATUSES } from "@/lib/constants";
+import { sendOrderStatusEmail } from "@/lib/email";
 
 const statusSchema = z.object({
   orderId: z.string(),
@@ -32,7 +33,7 @@ export async function PATCH(req: Request) {
         : order.cargoCode;
 
     const updated = await prisma.order.update({
-      where: { id: data.orderId },
+      where: { id: data.orderId, status: order.status },
       data: {
         status: data.status,
         cargoCode,
@@ -47,8 +48,21 @@ export async function PATCH(req: Request) {
       include: { statusHistory: { orderBy: { createdAt: "asc" } } },
     });
 
+    if (updated.customerEmail && ORDER_STATUSES.indexOf(updated.status) > ORDER_STATUSES.indexOf(order.status)) {
+      after(async () => {
+        try {
+          await sendOrderStatusEmail(updated);
+        } catch (error) {
+          console.error("[email] Order status notification failed", updated.id, updated.status, error);
+        }
+      });
+    }
+
     return NextResponse.json({ order: updated });
   } catch (e) {
+    if (e && typeof e === "object" && "code" in e && e.code === "P2025") {
+      return NextResponse.json({ error: "Order changed. Refresh and try again." }, { status: 409 });
+    }
     const msg = e instanceof Error ? e.message : "Error";
     const status = msg === "UNAUTHORIZED" ? 401 : msg === "FORBIDDEN" ? 403 : 400;
     return NextResponse.json({ error: msg }, { status });
