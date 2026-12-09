@@ -1,10 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { Locale } from "@/lib/i18n";
 import { fetchSessionUser } from "@/lib/clientAuth";
 import { useI18n } from "./LanguageProvider";
 import { useCurrency } from "./CurrencyProvider";
 import { formatPrice as formatDen } from "@/lib/currency";
+
+export type CheckoutDetails = {
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  emailStatusUpdates: boolean;
+  customerAddress: string;
+  city: string;
+  emailLocale: Locale;
+};
 
 type Props = {
   open: boolean;
@@ -12,18 +23,11 @@ type Props = {
   title: string;
   totalMkd: number;
   needsToRun?: Array<"ram" | "gpu" | "ssd" | "psu" | "cooler">;
-  onSubmit: (data: {
-    customerName: string;
-    customerPhone: string;
-    customerEmail: string;
-    emailStatusUpdates: boolean;
-    customerAddress: string;
-    city: string;
-  }) => Promise<void>;
+  onSubmit: (data: CheckoutDetails) => Promise<void>;
 };
 
 export function CheckoutModal({ open, onClose, title, totalMkd, needsToRun = [], onSubmit }: Props) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { currency, formatPrice } = useCurrency();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -59,7 +63,7 @@ export function CheckoutModal({ open, onClose, title, totalMkd, needsToRun = [],
     setLoading(true);
     setError("");
     try {
-      await onSubmit(form);
+      await onSubmit({ ...form, emailLocale: locale });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("checkout.error"));
     } finally {

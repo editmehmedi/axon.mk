@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckoutModal } from "@/components/CheckoutModal";
+import { CheckoutModal, type CheckoutDetails } from "@/components/CheckoutModal";
 import { BottleneckPanel } from "@/components/BottleneckPanel";
 import { FpsEstimatePanel } from "@/components/FpsEstimatePanel";
 import { useCurrency } from "@/components/CurrencyProvider";
@@ -165,14 +165,7 @@ export function AiBuildView({ minimums }: { minimums: Record<AiUseCase, number> 
     router.push("/configurator");
   }
 
-  async function submitOrder(data: {
-    customerName: string;
-    customerPhone: string;
-    customerEmail: string;
-    emailStatusUpdates: boolean;
-    customerAddress: string;
-    city: string;
-  }) {
+  async function submitOrder(data: CheckoutDetails) {
     if (!build) return;
     const partIds: string[] = [];
     for (const line of build.lines) {

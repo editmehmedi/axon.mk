@@ -13,6 +13,7 @@ import {
 } from "@/lib/compatibility";
 import { generateTrackingCode, BUILDER_STEPS } from "@/lib/constants";
 import { sendAdminNewOrderEmail, sendOrderConfirmationEmail } from "@/lib/email";
+import { DEFAULT_LOCALE } from "@/lib/i18n";
 import { ORDER_NOTE } from "@/lib/orderNotes";
 import { inferListingPartSpecs } from "@/lib/listingSpecs";
 
@@ -34,6 +35,7 @@ const customerSchema = z.object({
   customerPhone: z.string().trim().min(6),
   customerEmail: z.string().trim().email(),
   emailStatusUpdates: z.boolean().default(true),
+  emailLocale: z.enum(["en", "sq", "mk"]).default(DEFAULT_LOCALE),
   customerAddress: z.string().trim().min(3),
   city: z.string().trim().min(2),
 });
@@ -105,6 +107,7 @@ export async function POST(req: Request) {
             customerPhone: data.customerPhone,
             customerEmail: data.customerEmail,
             emailStatusUpdates: data.emailStatusUpdates,
+            emailLocale: data.emailLocale,
             customerAddress: data.customerAddress,
             city: data.city,
             partsCostMkd: prebuilt.priceMkd,
@@ -453,6 +456,7 @@ export async function POST(req: Request) {
             customerPhone: data.customerPhone,
             customerEmail: data.customerEmail,
             emailStatusUpdates: data.emailStatusUpdates,
+            emailLocale: data.emailLocale,
             customerAddress: data.customerAddress,
             city: data.city,
             partsCostMkd: partsCost,

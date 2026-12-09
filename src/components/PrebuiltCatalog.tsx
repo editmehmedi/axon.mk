@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PrebuiltCard, type PrebuiltCardData } from "@/components/PrebuiltCard";
 import { PrebuiltDetailModal } from "@/components/PrebuiltDetailModal";
-import { CheckoutModal } from "@/components/CheckoutModal";
+import { CheckoutModal, type CheckoutDetails } from "@/components/CheckoutModal";
 import { PartFilters, type PartFilterState } from "@/components/PartFilters";
 import { rememberTrackingCode } from "@/components/LiveBuildPipeline";
 import { useI18n } from "@/components/LanguageProvider";
@@ -235,14 +235,7 @@ function CatalogInner({
     setCheckout(pc);
   }
 
-  async function submitOrder(data: {
-    customerName: string;
-    customerPhone: string;
-    customerEmail: string;
-    emailStatusUpdates: boolean;
-    customerAddress: string;
-    city: string;
-  }) {
+  async function submitOrder(data: CheckoutDetails) {
     if (!checkout || checkout.listingId) return;
     const user = await fetchSessionUser();
     if (!user) {

@@ -42,7 +42,7 @@ import {
   type CompatSelection,
 } from "@/lib/compatibility";
 import { BuildCompatCheck } from "@/components/BuildCompatCheck";
-import { CheckoutModal } from "@/components/CheckoutModal";
+import { CheckoutModal, type CheckoutDetails } from "@/components/CheckoutModal";
 import { FpsEstimatePanel } from "@/components/FpsEstimatePanel";
 import { BottleneckPanel } from "@/components/BottleneckPanel";
 import { rememberTrackingCode } from "@/components/LiveBuildPipeline";
@@ -1136,14 +1136,7 @@ export default function ConfiguratorPage() {
   const canClear = selectionHasChoice(selection);
   const nextDisabled = isLastStep && !canBuySelection(ensureStepChoice(selection));
 
-  async function submitOrder(data: {
-    customerName: string;
-    customerPhone: string;
-    customerEmail: string;
-    emailStatusUpdates: boolean;
-    customerAddress: string;
-    city: string;
-  }) {
+  async function submitOrder(data: CheckoutDetails) {
     const selected = flattenSelection(selection) as Part[];
     const partIds: string[] = [];
     const listingIds: string[] = [];

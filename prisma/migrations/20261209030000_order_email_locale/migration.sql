@@ -1,0 +1,1 @@
+ALTER TABLE "Order" ADD COLUMN "emailLocale" TEXT NOT NULL DEFAULT 'en';

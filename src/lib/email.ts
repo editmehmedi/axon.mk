@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { formatMkd, type OrderStatusCode } from "@/lib/constants";
+import { DEFAULT_LOCALE, LOCALES, translate } from "@/lib/i18n";
 import { prisma } from "@/lib/db";
 
 export type OrderEmailLine = {
@@ -229,27 +230,9 @@ export async function sendOrderConfirmationEmail(payload: OrderEmailPayload): Pr
   });
 }
 
-const orderStatusMessages = {
-  PARTS_SOURCED: {
-    subject: "Your order is verified",
-    message: "We've verified your order and are now sourcing the parts for your PC.",
-  },
-  BUILDING: {
-    subject: "We're building your PC",
-    message: "Your PC is being assembled. We expect to hand it over to the courier within one day.",
-  },
-  HANDED_TO_CARGO: {
-    subject: "Your PC is with the courier",
-    message: "We've handed your PC over to the courier for delivery.",
-  },
-  DELIVERED_PAID: {
-    subject: "Thank you for shopping with AXON.MK",
-    message: "Your order has been delivered and paid. Thank you for choosing AXON.MK!",
-  },
-} satisfies Record<Exclude<OrderStatusCode, "VERIFICATION">, { subject: string; message: string }>;
-
 export async function sendOrderStatusEmail(order: {
   customerEmail: string | null;
+  emailLocale: string;
   customerName: string;
   status: OrderStatusCode;
   trackingCode: string;
@@ -259,19 +242,22 @@ export async function sendOrderStatusEmail(order: {
   if (!to || order.status === "VERIFICATION") return;
   if (!smtpConfigured()) throw new Error("SMTP is not configured for order status emails");
 
-  const { subject, message } = orderStatusMessages[order.status];
-  const greeting = `Hi ${order.customerName},`;
+  const locale = LOCALES.find(({ code }) => code === order.emailLocale)?.code ?? DEFAULT_LOCALE;
+  const subject = translate(locale, `email.orderStatus.${order.status}.subject`);
+  const message = translate(locale, `email.orderStatus.${order.status}.message`);
+  const greeting = translate(locale, "email.orderStatus.greeting", { name: order.customerName });
+  const trackingLabel = translate(locale, "email.orderStatus.track");
   const trackingUrl = `https://axon.mk/orders/${encodeURIComponent(order.trackingCode)}`;
   const cargo = order.status === "HANDED_TO_CARGO" && order.cargoCode
-    ? `Courier reference: ${order.cargoCode}`
+    ? translate(locale, "email.orderStatus.courier", { code: order.cargoCode })
     : "";
   await sendMail({
     to,
     subject: `${subject} — ${order.trackingCode}`,
-    text: [greeting, message, cargo, `Track your order: ${trackingUrl}`].filter(Boolean).join("\n\n"),
+    text: [greeting, message, cargo, `${trackingLabel}: ${trackingUrl}`].filter(Boolean).join("\n\n"),
     html: `<p>${escapeHtml(greeting)}</p><p>${escapeHtml(message)}</p>
       ${cargo ? `<p>${escapeHtml(cargo)}</p>` : ""}
-      <p><a href="${escapeHtml(trackingUrl)}">Track your order</a></p>`,
+      <p><a href="${escapeHtml(trackingUrl)}">${escapeHtml(trackingLabel)}</a></p>`,
   });
 }
 
