@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ORDER_STATUSES, formatMkd, formatLocalDateTime, type OrderStatusCode } from "@/lib/constants";
+import { AdminOrderEditor } from "@/components/AdminOrderEditor";
 import { AdminInventory } from "@/components/AdminInventory";
 import { AdminListings } from "@/components/AdminListings";
 import { useI18n } from "@/components/LanguageProvider";
@@ -15,6 +16,7 @@ import {
 
 type OrderItem = {
   id: string;
+  partId: string | null;
   label: string;
   category: string;
   priceMkd: number;
@@ -28,6 +30,8 @@ type AdminOrder = {
   status: OrderStatusCode;
   customerName: string;
   customerPhone: string;
+  customerEmail: string | null;
+  updatedAt: string;
   customerAddress: string;
   city: string;
   totalMkd: number;
@@ -164,6 +168,7 @@ export default function AdminPage() {
   const [supportPhone, setSupportPhone] = useState("");
   const [supportViber, setSupportViber] = useState("");
   const [msg, setMsg] = useState("");
+  const [editingOrder, setEditingOrder] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [bought, setBought] = useState<Record<string, boolean>>({});
 
@@ -459,6 +464,16 @@ export default function AdminPage() {
                       >
                         {isOpen ? t("admin.hideBuyList") : t("admin.showBuyList")}
                       </button>
+                      {!isDone && o.status !== "HANDED_TO_CARGO" && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost !py-2 !text-xs"
+                          onClick={() => setEditingOrder(editingOrder === o.id ? null : o.id)}
+                          aria-expanded={editingOrder === o.id}
+                        >
+                          {t("admin.edit")}
+                        </button>
+                      )}
                       {!isDone && (
                         <button
                           type="button"
@@ -488,6 +503,24 @@ export default function AdminPage() {
                       </select>
                     </div>
                   </div>
+
+                  {editingOrder === o.id && (
+                    <AdminOrderEditor
+                      order={o}
+                      parts={data.parts}
+                      onClose={() => setEditingOrder(null)}
+                      onSaved={(partsChanged) => {
+                        if (partsChanged) {
+                          setBought((current) => Object.fromEntries(
+                            Object.entries(current).filter(([key]) => !key.startsWith(`${o.id}-`)),
+                          ));
+                        }
+                        setEditingOrder(null);
+                        setMsg(t("admin.orderEdited"));
+                        void load().catch(() => setMsg(t("admin.orderEditFailed")));
+                      }}
+                    />
+                  )}
 
                   {isOpen && (
                     <div className="mt-4 rounded-xl border border-[rgba(34,211,238,0.2)] bg-[rgba(7,11,18,0.45)] p-4">
