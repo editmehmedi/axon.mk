@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { sendOrderEditedEmail } from "@/lib/email";
+import { newOrderPartWarranty } from "@/lib/partWarranty";
 import { prisma } from "@/lib/db";
 import {
   checkCompatibility,
@@ -101,14 +102,20 @@ export async function PATCH(req: Request) {
           if (!old.partId && requested.qty !== old.qty) {
             throw new EditError("The quantity of a one-off listing cannot be changed.");
           }
-          line = { partId: old.partId, category: old.category, label: old.label, priceMkd: old.priceMkd };
+          line = {
+            partId: old.partId, category: old.category, label: old.label,
+            priceMkd: old.priceMkd, warrantyMonths: old.warrantyMonths,
+          };
         } else {
           const next = catalog.get(requested.partId);
           if (!next?.active || isStockCoolerPart(next)) {
             throw new EditError("A replacement part is unavailable.");
           }
           parts.set(next.id, next);
-          line = { partId: next.id, category: next.category, label: `${next.brand} ${next.name}`, priceMkd: next.priceMkd };
+          line = {
+            partId: next.id, category: next.category, label: `${next.brand} ${next.name}`,
+            priceMkd: next.priceMkd, warrantyMonths: newOrderPartWarranty(next),
+          };
         }
         if (categories.has(line.category)) throw new EditError("Use one line per part category.");
         categories.add(line.category);

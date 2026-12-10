@@ -26,7 +26,10 @@ function specLine(key: string, label: string, value: string, pcUsed: boolean): S
 }
 
 /** Full part list for a prebuilt — skips empty optional fields. */
-export function getPrebuiltSpecs(pc: PrebuiltCardData): SpecLine[] {
+export function getPrebuiltSpecs(pc: Pick<PrebuiltCardData,
+  "condition" | "conditionGrade" | "cpuLabel" | "coolerLabel" | "motherboardLabel" |
+  "ramLabel" | "gpuLabel" | "ssdLabel" | "psuLabel" | "caseLabel"
+>): SpecLine[] {
   const pcUsed = pc.condition === "used";
   const lines: SpecLine[] = [
     ...(pcUsed

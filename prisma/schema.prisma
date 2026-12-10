@@ -197,6 +197,7 @@ model OrderItem {
   category String
   priceMkd Int
   qty      Int    @default(1)
+  warrantyMonths Int?
 }
 
 model StatusEvent {

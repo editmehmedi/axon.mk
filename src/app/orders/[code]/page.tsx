@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { formatDateTime, type OrderStatusCode } from "@/lib/constants";
 import { LiveBuildPipeline } from "@/components/LiveBuildPipeline";
@@ -16,7 +16,7 @@ type OrderDetail = {
   totalMkd: number;
   customerName?: string;
   prebuilt?: { name: string } | null;
-  items?: { label: string; category: string; priceMkd?: number; qty?: number }[];
+  items?: { label: string; category: string; priceMkd?: number; qty?: number; warrantyMonths?: number | null }[];
   statusHistory: { status: OrderStatusCode; note: string | null; createdAt: string }[];
 };
 
@@ -28,7 +28,7 @@ function fingerprint(o: OrderDetail | null): string {
     cargoCode: o.cargoCode,
     totalMkd: o.totalMkd,
     history: o.statusHistory?.map((h) => [h.status, h.note, h.createdAt]),
-    items: o.items?.map((i) => [i.category, i.label, i.priceMkd, i.qty]),
+    items: o.items?.map((i) => [i.category, i.label, i.priceMkd, i.qty, i.warrantyMonths]),
   });
 }
 
@@ -122,13 +122,25 @@ export default function OrderDetailPage() {
               const qty = item.qty && item.qty > 1 ? item.qty : 1;
               const lineTotal = (item.priceMkd ?? 0) * qty;
               return (
-              <li key={`${item.category}-${item.label}-${i}`} className="flex justify-between gap-3">
-                <span>
-                  {item.category}: {item.label}
-                  {qty > 1 ? ` ×${qty}` : ""}
-                </span>
-                <span>{item.priceMkd != null ? formatPrice(lineTotal) : ""}</span>
-              </li>
+                <li key={`${item.category}-${item.label}-${i}`} className="flex justify-between gap-3 border-b border-[var(--border)] py-2 last:border-0">
+                  <div className="min-w-0">
+                    <p className="break-words">
+                      {t(`sell.cat.${item.category}`)} · {item.label}
+                      {qty > 1 ? ` ×${qty}` : ""}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      {t("builder.warranty")} ·{" "}
+                      {item.category === "COOLER" && /included stock cooler/i.test(item.label)
+                        ? t("builder.warrantyIncluded")
+                        : item.warrantyMonths == null
+                          ? t("builder.warrantyUnknown")
+                          : t("builder.warrantyMonths", { months: item.warrantyMonths })}
+                    </p>
+                  </div>
+                  {order.type !== "PREBUILT" && item.priceMkd != null && (
+                    <span className="shrink-0">{formatPrice(lineTotal)}</span>
+                  )}
+                </li>
               );
             })}
           </ul>

@@ -65,7 +65,7 @@ type LiveOrder = {
   totalMkd: number;
   customerName?: string;
   prebuilt?: { name: string } | null;
-  items?: { label: string; category: string }[];
+  items?: { label: string; category: string; priceMkd?: number; qty?: number; warrantyMonths?: number | null }[];
   statusHistory: HistoryEvent[];
 };
 
@@ -86,6 +86,7 @@ function orderFingerprint(o: LiveOrder | null): string {
     status: o.status,
     cargoCode: o.cargoCode,
     totalMkd: o.totalMkd,
+    items: o.items?.map((item) => [item.category, item.label, item.priceMkd, item.qty, item.warrantyMonths]),
     history: o.statusHistory?.map((h) => [h.status, h.note, h.createdAt]),
   });
 }

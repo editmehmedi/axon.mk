@@ -1,4 +1,10 @@
 import { NextResponse } from "next/server";
+import {
+  NEW_PART_WARRANTY_MONTHS,
+  USED_PART_WARRANTY_MONTHS,
+  newOrderPartWarranty,
+  prebuiltWarrantyItems,
+} from "@/lib/partWarranty";
 import { prisma } from "@/lib/db";
 
 export async function GET(req: Request) {
@@ -13,7 +19,7 @@ export async function GET(req: Request) {
     },
     include: {
       prebuilt: true,
-      items: true,
+      items: { include: { part: { select: { brand: true, name: true, category: true, imageUrl: true } } } },
       statusHistory: { orderBy: { createdAt: "asc" } },
     },
   });
@@ -21,6 +27,21 @@ export async function GET(req: Request) {
   if (!order) {
     return NextResponse.json({ error: "Не е пронајдена" }, { status: 404 });
   }
+
+  const items = order.items.length
+    ? order.items.map(({ part, ...item }) => ({
+        ...item,
+        warrantyMonths: item.warrantyMonths ?? (
+          part
+            ? item.label === `${part.brand} ${part.name}`
+              ? newOrderPartWarranty(part)
+              : NEW_PART_WARRANTY_MONTHS
+            : /^(Used|Reklama5|Pazar3)\s/i.test(item.label)
+              ? USED_PART_WARRANTY_MONTHS
+              : null
+        ),
+      }))
+    : order.prebuilt ? prebuiltWarrantyItems(order.prebuilt) : [];
 
   return NextResponse.json({
     order: {
@@ -31,7 +52,7 @@ export async function GET(req: Request) {
       totalMkd: order.totalMkd,
       customerName: order.customerName,
       prebuilt: order.prebuilt,
-      items: order.items,
+      items,
       statusHistory: order.statusHistory,
       createdAt: order.createdAt,
     },

@@ -14,6 +14,7 @@ import {
 import { generateTrackingCode, BUILDER_STEPS } from "@/lib/constants";
 import { sendAdminNewOrderEmail, sendOrderConfirmationEmail } from "@/lib/email";
 import { DEFAULT_LOCALE } from "@/lib/i18n";
+import { newOrderPartWarranty, prebuiltWarrantyItems, USED_PART_WARRANTY_MONTHS } from "@/lib/partWarranty";
 import { ORDER_NOTE } from "@/lib/orderNotes";
 import { inferListingPartSpecs } from "@/lib/listingSpecs";
 
@@ -117,6 +118,7 @@ export async function POST(req: Request) {
             paymentMethod: "COD",
             userId: session.id,
             prebuiltId: prebuilt.id,
+            items: { create: prebuiltWarrantyItems(prebuilt) },
             notes: ORDER_NOTE.AWAITING_PHONE,
             statusHistory: {
               create: {
@@ -473,6 +475,9 @@ export async function POST(req: Request) {
                 category: p.category,
                 priceMkd: p.priceMkd,
                 qty,
+                warrantyMonths: p.kind === "part"
+                  ? newOrderPartWarranty(parts.find((part) => part.id === p.id) ?? p)
+                  : USED_PART_WARRANTY_MONTHS,
               })),
             },
             statusHistory: {
