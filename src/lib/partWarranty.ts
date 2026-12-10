@@ -36,3 +36,17 @@ export function prebuiltWarrantyItems(pc: Parameters<typeof getPrebuiltSpecs>[0]
     warrantyMonths: spec.used ? USED_PART_WARRANTY_MONTHS : NEW_PART_WARRANTY_MONTHS,
   }));
 }
+
+export function orderItemWarrantyMonths(item: {
+  label: string;
+  warrantyMonths?: number | null;
+  part?: (Parameters<typeof catalogWarrantyMonths>[0] & { brand: string; name: string }) | null;
+}): number | null {
+  if (item.warrantyMonths != null) return item.warrantyMonths;
+  if (item.part) {
+    return item.label === `${item.part.brand} ${item.part.name}`
+      ? newOrderPartWarranty(item.part)
+      : NEW_PART_WARRANTY_MONTHS;
+  }
+  return /^(Used|Reklama5|Pazar3)\s/i.test(item.label) ? USED_PART_WARRANTY_MONTHS : null;
+}

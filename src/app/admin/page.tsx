@@ -21,6 +21,7 @@ type OrderItem = {
   category: string;
   priceMkd: number;
   qty: number;
+  warrantyMonths: number | null;
   part?: { imageUrl?: string | null } | null;
 };
 
@@ -44,17 +45,7 @@ type AdminOrder = {
   notes: string | null;
   createdAt: string;
   items: OrderItem[];
-  prebuilt: {
-    name: string;
-    cpuLabel: string;
-    coolerLabel: string;
-    motherboardLabel: string;
-    ramLabel: string;
-    gpuLabel: string;
-    ssdLabel: string;
-    psuLabel: string;
-    caseLabel: string;
-  } | null;
+  prebuiltSpecs?: Pick<OrderItem, "category" | "label" | "warrantyMonths">[];
 };
 
 type AdminPart = {
@@ -105,7 +96,7 @@ type AdminData = {
   analytics: { revenue: number; orderCount: number; byStatus: Record<string, number> };
 };
 
-type BuyLine = { category: string; label: string; priceMkd?: number; store: SupplierStore };
+type BuyLine = { category: string; label: string; priceMkd?: number; warrantyMonths: number | null; store: SupplierStore };
 
 function buyStoreForItem(item: {
   label: string;
@@ -124,23 +115,18 @@ function buildBuyList(order: AdminOrder): BuyLine[] {
         category: i.category,
         label: qty > 1 ? `${i.label} (${idx + 1}/${qty})` : i.label,
         priceMkd: i.priceMkd,
+        warrantyMonths: i.warrantyMonths,
         store: buyStoreForItem(i),
       }));
     });
   }
-  if (order.prebuilt) {
-    const p = order.prebuilt;
-    const store = getSupplierStore("anhoch");
-    return [
-      { category: "CPU", label: p.cpuLabel, store },
-      { category: "COOLER", label: p.coolerLabel, store },
-      { category: "MOTHERBOARD", label: p.motherboardLabel, store },
-      { category: "RAM", label: p.ramLabel, store },
-      { category: "GPU", label: p.gpuLabel, store },
-      { category: "SSD", label: p.ssdLabel, store },
-      { category: "PSU", label: p.psuLabel, store },
-      { category: "CASE", label: p.caseLabel, store },
-    ].filter((row) => Boolean(row.label?.trim()));
+  if (order.type === "PREBUILT") {
+    return (order.prebuiltSpecs ?? order.items).map(({ category, label, warrantyMonths }) => ({
+      category,
+      label,
+      warrantyMonths,
+      store: getSupplierStore("anhoch"),
+    }));
   }
   return [];
 }
@@ -600,7 +586,15 @@ export default function AdminPage() {
                                   {line.label}
                                 </span>
                               </label>
-                              <div className="flex items-center gap-3">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <span className="text-xs text-[var(--text-muted)]">
+                                  {t("builder.warranty")} ·{" "}
+                                  {line.category === "COOLER" && /included stock cooler/i.test(line.label)
+                                    ? t("builder.warrantyIncluded")
+                                    : line.warrantyMonths == null
+                                      ? t("builder.warrantyUnknown")
+                                      : t("builder.warrantyMonths", { months: line.warrantyMonths })}
+                                </span>
                                 {line.priceMkd != null && (
                                   <span className="text-xs text-[var(--text-muted)]">
                                     {formatMkd(line.priceMkd)}

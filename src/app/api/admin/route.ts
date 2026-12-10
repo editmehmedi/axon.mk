@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdmin, requireHeadAdmin } from "@/lib/auth";
 import { generateCargoCode, ORDER_STATUSES } from "@/lib/constants";
+import { orderItemWarrantyMonths, prebuiltWarrantyItems } from "@/lib/partWarranty";
 import { sendOrderStatusEmail } from "@/lib/email";
 
 const statusSchema = z.object({
@@ -93,8 +94,24 @@ export async function GET() {
       .filter((o) => o.status === "DELIVERED_PAID")
       .reduce((s, o) => s + o.totalMkd, 0);
 
+    const partsById = new Map(parts.map((part) => [part.id, part]));
     return NextResponse.json({
-      orders,
+      orders: orders.map((order) => {
+        const items = order.items.map((item) => ({
+          ...item,
+          warrantyMonths: orderItemWarrantyMonths({
+            ...item,
+            part: item.partId ? partsById.get(item.partId) : null,
+          }),
+        }));
+        return {
+          ...order,
+          items,
+          prebuiltSpecs: order.type === "PREBUILT" && items.length === 0 && order.prebuilt
+            ? prebuiltWarrantyItems(order.prebuilt)
+            : undefined,
+        };
+      }),
       parts,
       prebuilts,
       users,

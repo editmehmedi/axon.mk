@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  NEW_PART_WARRANTY_MONTHS,
-  USED_PART_WARRANTY_MONTHS,
-  newOrderPartWarranty,
+  orderItemWarrantyMonths,
   prebuiltWarrantyItems,
 } from "@/lib/partWarranty";
 import { prisma } from "@/lib/db";
@@ -31,15 +29,7 @@ export async function GET(req: Request) {
   const items = order.items.length
     ? order.items.map(({ part, ...item }) => ({
         ...item,
-        warrantyMonths: item.warrantyMonths ?? (
-          part
-            ? item.label === `${part.brand} ${part.name}`
-              ? newOrderPartWarranty(part)
-              : NEW_PART_WARRANTY_MONTHS
-            : /^(Used|Reklama5|Pazar3)\s/i.test(item.label)
-              ? USED_PART_WARRANTY_MONTHS
-              : null
-        ),
+        warrantyMonths: orderItemWarrantyMonths({ ...item, part }),
       }))
     : order.prebuilt ? prebuiltWarrantyItems(order.prebuilt) : [];
 
