@@ -1606,11 +1606,11 @@ export default function ConfiguratorPage() {
                     : 1;
               const stockMax =
                 currentCat === "RAM"
-                  ? clampRamQty(MAX_RAM_STICKS, part.stock)
+                  ? clampRamQty(MAX_RAM_STICKS, part.stock, ramQtySlotLimit(selectedMb, part))
                   : currentCat === "SSD"
                     ? clampSsdQty(MAX_SSD_QTY, part.stock)
                     : 1;
-              const showQty = (currentCat === "RAM" || currentCat === "SSD") && !outOfStock && stockMax > 1;
+              const showQty = !outOfStock && (currentCat === "RAM" || (currentCat === "SSD" && stockMax > 1));
               return (
                 <div
                   key={part.id}
